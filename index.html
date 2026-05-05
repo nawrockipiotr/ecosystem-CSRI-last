@@ -72,7 +72,7 @@
      competes with the SVG for horizontal space and visually overlaps the map. */
   .body {
     display:grid;
-    grid-template-columns:280px minmax(0, 820px);
+    grid-template-columns:280px minmax(0, 900px);
     grid-template-areas:
       "reading reading"
       "layers stage";
@@ -81,7 +81,7 @@
     align-items:start;
     justify-content:center;
     isolation:isolate;
-    max-width:1160px;
+    max-width:1240px;
     margin:0 auto;
   }
   .layers, .stage, .reading { min-width:0; width:100%; }
@@ -116,7 +116,7 @@
   .layer__name { font-size:15px; font-weight:700; color:var(--ink); margin:2px 0 6px; letter-spacing:-0.01em; }
   .layer__desc { font-size:12.5px; color:var(--ink-3); line-height:1.5; }
 
-  .stage { background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); padding:8px; aspect-ratio:1.04/1; position:relative; overflow:hidden; min-height:560px; max-width:820px; box-shadow:var(--shadow); z-index:0; }
+  .stage { background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); padding:8px; aspect-ratio:1.04/1; position:relative; overflow:hidden; min-height:640px; max-width:900px; box-shadow:var(--shadow); z-index:0; }
   .stage svg { width:100%; height:100%; display:block; }
 
   .ring { fill:none; stroke:var(--ink); opacity:0.10; stroke-width:1; stroke-dasharray:3 5; }
@@ -124,6 +124,9 @@
   .ring-label { font-size:12px; letter-spacing:0.18em; text-transform:uppercase; fill:var(--ink-3); font-weight:700; opacity:0.88; }
   .context-ring { fill:none; stroke:var(--ink); opacity:0.11; stroke-width:0.9; stroke-dasharray:2 8; }
   .context-label { font-size:11.5px; letter-spacing:0.20em; text-transform:uppercase; fill:var(--ink-3); font-weight:700; opacity:0.82; }
+  .text-bg { fill:var(--paper); stroke:var(--line); stroke-width:1; opacity:0.92; pointer-events:none; }
+  .text-bg--node { opacity:0.90; }
+  .text-bg--ring, .text-bg--context { opacity:0.94; }
   .ring, .ring-label { transition:opacity .2s, stroke .2s, stroke-width .2s, fill .2s; }
   .ring[data-k="surr"].is-active { stroke:var(--c2); opacity:.58; stroke-width:1.6; stroke-dasharray:none; }
   .ring[data-k="emb"].is-active  { stroke:var(--c4); opacity:.58; stroke-width:1.6; stroke-dasharray:none; }
@@ -243,7 +246,7 @@
     </aside>
 
     <section class="stage" aria-label="Interactive CSRI ecosystem map">
-      <svg id="svg" viewBox="0 0 1000 900" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="svgTitle svgDesc">
+      <svg id="svg" viewBox="0 0 1120 980" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="svgTitle svgDesc">
         <title id="svgTitle">Interactive CSRI ecosystem map</title>
         <desc id="svgDesc">CSRI appears at the centre. Four rings show partners, programs, activities and impact anchors, with an outer context for international scope and European reach.</desc>
       </svg>
@@ -274,7 +277,7 @@
 
 const NODES = [
   { id:"academic", k:"surr", glyph:"🎓", title:"Academic", sub:"Universities · Labs", body:"Academic partners provide research capacity, methods and expert communities. They are not only beneficiaries of CSRI work, but also co-creators of evidence, curricula and implementation models." },
-  { id:"public",   k:"surr", glyph:"🏛", title:"Public", sub:"Ministries · Cities", body:"Public institutions connect CSRI’s work with policy priorities, public value and institutional change. This layer matters where innovation is expected to serve wider social and economic goals." },
+  { id:"public",   k:"surr", glyph:"🏛", title:"Public", sub:"National · Regional", body:"Public institutions connect CSRI’s work with national and regional policy priorities, public value and institutional change. This layer matters where innovation is expected to serve wider social and economic goals." },
   { id:"industry", k:"surr", glyph:"🏭", title:"Industry", sub:"Companies · Clusters", body:"Industry partners bring market signals, operational constraints and implementation contexts. They help test whether research-driven solutions can be translated into usable products, services or organizational practices." },
 
   { id:"horizon",  k:"emb", glyph:"⭑", title:"Horizon Europe", sub:"Framework program", body:"Horizon Europe provides a European program context for research, innovation and consortium-based implementation. For CSRI, it is a framework for building evidence, partnerships and policy-relevant outputs." },
@@ -300,9 +303,9 @@ const $ = (sel, root=document) => root.querySelector(sel);
 const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
 const svg = $("#svg");
 const NS = "http://www.w3.org/2000/svg";
-const cx=500, cy=450, R_HUB=72;
-const RING = { surr:135, emb:215, del:300, con:375 };
-const CONTEXT_R = 420;
+const cx=560, cy=490, R_HUB=72;
+const RING = { surr:150, emb:250, del:350, con:450 };
+const CONTEXT_R = 505;
 const EDGES = [];
 const RINGS = [];
 const RING_LABELS = [];
@@ -314,6 +317,37 @@ function svgEl(tag, attrs={}, children=[]){
   Object.entries(attrs).forEach(([k,v]) => e.setAttribute(k, v));
   children.forEach(c => e.appendChild(c));
   return e;
+}
+
+function addTextBackground(textEl, className="text-bg", padX=7, padY=4, rx=6){
+  if(!textEl || !textEl.parentNode) return null;
+  let box;
+  try { box = textEl.getBBox(); } catch(e) { return null; }
+  const bg = svgEl("rect", {
+    class:className,
+    x:box.x - padX,
+    y:box.y - padY,
+    width:box.width + padX*2,
+    height:box.height + padY*2,
+    rx,
+    ry:rx
+  });
+  textEl.parentNode.insertBefore(bg, textEl);
+  return bg;
+}
+
+function addMapLabelBackgrounds(){
+  // Node labels sit inside node groups and need their own rounded backing.
+  $$(".node text.title, .node text.sub", svg).forEach(t => addTextBackground(t, "text-bg text-bg--node", 7, 4, 6));
+
+  // Ring/context labels are lifted above edges, so lines cannot cut through text.
+  $$(".ring-label, .context-label", svg).forEach(t => {
+    const bg = addTextBackground(t, "text-bg " + (t.classList.contains("context-label") ? "text-bg--context" : "text-bg--ring"), 9, 4, 7);
+    if(bg){
+      svg.appendChild(bg);
+      svg.appendChild(t);
+    }
+  });
 }
 function setHTML(el, html){ el.innerHTML = html; }
 function escapeAttr(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -336,10 +370,23 @@ function initTheme(){
 function positionNodes(){
   const byK = { surr:[], emb:[], del:[], con:[] };
   NODES.forEach(n => byK[n.k].push(n));
-  [-Math.PI/2, Math.PI/6, Math.PI - Math.PI/6].forEach((angle,i) => Object.assign(byK.surr[i], { angle, r:RING.surr }));
-  [-Math.PI/2 + 0.55, Math.PI - 0.35].forEach((angle,i) => Object.assign(byK.emb[i], { angle, r:RING.emb }));
-  [-Math.PI/2 + 0.42, Math.PI/4, Math.PI].forEach((angle,i) => Object.assign(byK.del[i], { angle, r:RING.del }));
-  [0, Math.PI + 0.45, Math.PI/2 + 0.42].forEach((angle,i) => Object.assign(byK.con[i], { angle, r:RING.con }));
+
+  // Wider, more balanced placement. Angles are intentionally not perfectly symmetric:
+  // the priority is legibility of labels, not geometric ornament.
+  const deg = d => d * Math.PI / 180;
+
+  // Partner ring: close to CSRI, but spread enough to keep labels apart.
+  [-90, 34, 204].forEach((angle,i) => Object.assign(byK.surr[i], { angle:deg(angle), r:RING.surr }));
+
+  // Program ring: Horizon Europe remains upper-right; EIT moves lower-left so it does not collide with Knowledge transfer.
+  [-53, 220].forEach((angle,i) => Object.assign(byK.emb[i], { angle:deg(angle), r:RING.emb }));
+
+  // Delivery ring: three clearly separated operational modes.
+  [-66, 50, 178].forEach((angle,i) => Object.assign(byK.del[i], { angle:deg(angle), r:RING.del }));
+
+  // Contribution ring: outer effects, kept apart from delivery labels.
+  [2, 150, 238].forEach((angle,i) => Object.assign(byK.con[i], { angle:deg(angle), r:RING.con }));
+
   NODES.forEach(n => {
     n.x = cx + Math.cos(n.angle)*n.r;
     n.y = cy + Math.sin(n.angle)*n.r;
@@ -400,10 +447,11 @@ function renderMap(){
     g.appendChild(svgEl("title", {}, [document.createTextNode(`${n.title}: ${n.body}`)]));
     g.appendChild(svgEl("circle", { class:"bg", cx:0, cy:0, r:20 }));
     const glyph = svgEl("text", { class:"glyph", x:0, y:0 }); glyph.textContent = n.glyph; g.appendChild(glyph);
-    const above = (n.k === "emb" || n.id === "resp" || n.id === "research" || n.id === "society");
-    const below = !above;
-    const titleY = above ? -38 : 42;
-    const subY = above ? -56 : 59;
+    const labelAbove = new Set(["academic", "horizon", "research", "resp"]);
+    const labelBelow = new Set(["public", "industry", "eit", "impl", "ktc", "innov", "society"]);
+    const above = labelAbove.has(n.id) ? true : labelBelow.has(n.id) ? false : n.y < cy;
+    const titleY = above ? -39 : 43;
+    const subY = above ? -58 : 62;
     const title = svgEl("text", { class:"title", x:0, y:titleY }); title.textContent = n.title; g.appendChild(title);
     const sub = svgEl("text", { class:"sub", x:0, y:subY }); sub.textContent = n.sub; g.appendChild(sub);
     g.addEventListener("mouseenter", () => previewNode(n.id));
@@ -422,6 +470,7 @@ function renderMap(){
   hubG.addEventListener("click", e => { e.stopPropagation(); clearAll(); });
   hubG.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); clearAll(); } });
   svg.appendChild(hubG);
+  addMapLabelBackgrounds();
 }
 
 function layerNodes(k){
